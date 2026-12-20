@@ -8,17 +8,17 @@ import * as THREE from 'three';
 
 const PRESETS = {
   day: {
-    sunDir: new THREE.Vector3(0.46, 0.56, 0.68).normalize(),
-    zenith: new THREE.Color('#1c5ca8'),
-    horizon: new THREE.Color('#bfdcf5'),
+    sunDir: new THREE.Vector3(0.56, 0.58, 0.59).normalize(),
+    zenith: new THREE.Color('#286ec2'),
+    horizon: new THREE.Color('#c2dff7'),
     ground: new THREE.Color('#7d90a6'),
     sunColor: new THREE.Color('#fff5e0'),
-    sunIntensity: 2.65,
+    sunIntensity: 2.95,
     hemiSky: new THREE.Color('#bfe0ff'),
-    hemiGround: new THREE.Color('#6a6c63'),
-    hemiIntensity: 1.15,
+    hemiGround: new THREE.Color('#5a5d62'),
+    hemiIntensity: 1.05,
     fogColor: new THREE.Color('#c8dff2'),
-    fogDensity: 0.00085,
+    fogDensity: 0.00072,
     exposure: 0.98,
     starAlpha: 0.0,
     mieStrength: 0.45,
@@ -149,7 +149,7 @@ export function createSkySystem(scene, renderer) {
   const sunLight = new THREE.DirectionalLight('#fff5e0', PRESETS.day.sunIntensity);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(2048, 2048);
-  const SHADOW_SPAN = 140;
+  const SHADOW_SPAN = 115;
   sunLight.shadow.camera.left = -SHADOW_SPAN;
   sunLight.shadow.camera.right = SHADOW_SPAN;
   sunLight.shadow.camera.top = SHADOW_SPAN;

@@ -23,9 +23,9 @@ export function createPlayerController(camera, domElement, callbacks = {}) {
   camera.rotation.order = 'YXZ';
 
   // 시작 위치: 두레라움 광장 (사진 5 구도: BIFF 조형물 + 해바라기 천장 + 더블콘 한눈에!)
-  const feetPos = new THREE.Vector3(-58, 0.0, 26);
+  const feetPos = new THREE.Vector3(-44, 0.0, 28);
   camera.position.set(feetPos.x, feetPos.y + EYE_HEIGHT, feetPos.z);
-  camera.rotation.set(0.08, -1.04, 0, 'YXZ');
+  camera.rotation.set(0.11, -0.78, 0, 'YXZ');
 
   let velY = 0;
   let onGround = true;

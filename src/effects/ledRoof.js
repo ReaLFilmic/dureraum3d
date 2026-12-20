@@ -1,18 +1,19 @@
 import * as THREE from 'three';
+
 /**
- * 빅루프(23,910조) & 스몰루프(18,690조) LED 미디어 천장 셰이더 + 야외극장 동적 스크린
- * - GLSL 도트 매트릭스 격자 마스크 + 픽셀 발광 글로우
- * - 5가지 시그니처 테마 (L 키 전환):
- *   0: 해바라기 미디어아트 (사진 5)
- *   1: BIFF 페스티벌 블루 (사진 7)
- *   2: 바이올렛 스페이스프레임 (사진 4, 6)
- *   3: 부산 밤하늘·별빛
- *   4: 시네마 카운트다운
- * - 광장 바닥과 더블콘 금속 외피에 연동되는 동적 바운스 라이트
- * - 동적 CanvasTexture 업데이트 주기 <= 30fps 제한으로 성능 절감
+ * 빅루프 & 스몰루프 천장 시스템 + 야외극장 동적 스크린
+ * - 기본 테마(0): '건축 원본(OFF)' — 레퍼런스 3D 모델과 동일한 매트 다크 그래파이트 복합 패널 소핏
+ *   + 야외극장 깨끗한 매트 화이트 프로젝션 스크린
+ * - L 키 전환 시 5종 LED 미디어아트 테마 순환:
+ *   1: 해바라기 미디어아트
+ *   2: BIFF 페스티벌 블루
+ *   3: 바이올렛 스페이스프레임
+ *   4: 부산 밤하늘·별빛
+ *   5: 시네마 카운트다운
  */
 
 export const LED_THEMES = [
+  { id: 'off',       name: '건축 원본', full: '건축 원본 패널 (그래파이트)', bounce: '#d4dbe3', smallTint: '#484c52' },
   { id: 'sunflower', name: '해바라기', full: '해바라기 미디어아트', bounce: '#ff9d2e', smallTint: '#60a5fa' },
   { id: 'blue',      name: 'BIFF 블루', full: 'BIFF 페스티벌 블루', bounce: '#3b82f6', smallTint: '#38bdf8' },
   { id: 'violet',    name: '바이올렛', full: '바이올렛 스페이스프레임', bounce: '#b04cff', smallTint: '#c084fc' },
@@ -36,7 +37,7 @@ export function createLedRoofSystem(scene, cinemaCenter, outdoorTheater) {
     uBrightness: { value: 1.05 },
     uGrid: { value: new THREE.Vector2(190, 82) },
   };
-  const bigMat = new THREE.ShaderMaterial({
+  const bigShaderMat = new THREE.ShaderMaterial({
     uniforms: bigUniforms,
     side: THREE.DoubleSide,
     vertexShader: /* glsl */ `
@@ -57,30 +58,36 @@ export function createLedRoofSystem(scene, cinemaCenter, outdoorTheater) {
         vec2 sampleUv = (floor(vUv * uGrid) + 0.5) / uGrid;
         vec3 col = texture2D(uTex, sampleUv).rgb;
 
-        // 도트 매트릭스 LED 픽셀 마스크
         float d = length(cellUv - 0.5);
         float dotMask = smoothstep(0.49, 0.16, d);
         float housing = 0.24 + 0.76 * dotMask;
 
-        // 따뜻한 매입 다운라이트 힌트 (사진 5, 7!)
         vec2 dlUv = fract(vUv * vec2(12.0, 5.0));
         float dl = smoothstep(0.085, 0.015, length(dlUv - 0.5));
-        vec3 downlight = vec3(1.0, 0.88, 0.62) * dl * 0.9;
+        vec3 downlight = vec3(1.0, 0.88, 0.62) * dl * 0.88;
 
         vec3 outCol = col * housing * uBrightness + downlight;
         gl_FragColor = vec4(outCol, 1.0);
       }
     `,
   });
-  cinemaCenter.bigRoofLedMesh.material = bigMat;
 
-  // 2) 스몰루프 반투명 폴리카보네이트 백라이트 셰이더 (사진 6 트러스 투과!)
+  // 기본 건축 원본 소핏 머티리얼 (cinemaCenter의 다크 그래파이트 패널 재질 재사용!)
+  const archSoffitMat = cinemaCenter.fasciaMat.clone();
+  if (archSoffitMat.map) {
+    const m = archSoffitMat.map.clone();
+    m.needsUpdate = true;
+    m.repeat.set(14, 6);
+    archSoffitMat.map = m;
+  }
+
+  // 2) 스몰루프 반투명 폴리카보네이트 백라이트 셰이더
   const smallUniforms = {
     uColor: { value: new THREE.Color('#c084fc') },
     uTime: { value: 0 },
     uBrightness: { value: 0.95 },
   };
-  const smallMat = new THREE.ShaderMaterial({
+  const smallShaderMat = new THREE.ShaderMaterial({
     uniforms: smallUniforms,
     side: THREE.DoubleSide,
     transparent: true,
@@ -104,12 +111,18 @@ export function createLedRoofSystem(scene, cinemaCenter, outdoorTheater) {
       }
     `,
   });
-  cinemaCenter.smallRoofLedMesh.material = smallMat;
+  const archSmallSoffitMat = cinemaCenter.fasciaMat.clone();
+  if (archSmallSoffitMat.map) {
+    const m2 = archSmallSoffitMat.map.clone();
+    m2.needsUpdate = true;
+    m2.repeat.set(8, 12);
+    archSmallSoffitMat.map = m2;
+  }
 
   // 3) 광장·더블콘 바운스 라이트
-  const bounceLight1 = new THREE.PointLight('#ff9d2e', 30, 88, 1.3);
+  const bounceLight1 = new THREE.PointLight('#ffffff', 0, 88, 1.3);
   bounceLight1.position.set(-48, 16, 4);
-  const bounceLight2 = new THREE.PointLight('#3b82f6', 26, 78, 1.3);
+  const bounceLight2 = new THREE.PointLight('#d4dbe3', 0, 78, 1.3);
   bounceLight2.position.set(-8, 15, -6);
   const bounceTargetColor = new THREE.Color(LED_THEMES[0].bounce);
   const _tmpCol1 = new THREE.Color();
@@ -124,9 +137,9 @@ export function createLedRoofSystem(scene, cinemaCenter, outdoorTheater) {
   scrTex.colorSpace = THREE.SRGBColorSpace;
   outdoorTheater.outdoorScreenMesh.material = new THREE.MeshBasicMaterial({ map: scrTex });
 
-  let themeIndex = 0;
+  let themeIndex = 0; // 기본값: 건축 원본 패널(OFF)
   let dayMode = 'day';
-  let screeningPlaying = true;
+  let screeningPlaying = false; // 주간 기본: 레퍼런스와 동일한 깨끗한 매트 화이트 스크린!
   let reelIndex = 0;
   let celebrationTimer = 0;
   let lastLedDraw = -1;
@@ -140,7 +153,6 @@ export function createLedRoofSystem(scene, cinemaCenter, outdoorTheater) {
     c.fillStyle = g;
     c.fillRect(0, 0, w, h);
 
-    // 사진 5: 푸른 하늘 위 노랑·주황 대형 해바라기 5송이!
     const flowers = [
       [110, 72, 68, 0.2], [275, 168, 76, -0.15],
       [425, 92, 62, 0.3], [70, 212, 54, -0.25], [390, 218, 48, 0.1],
@@ -175,6 +187,8 @@ export function createLedRoofSystem(scene, cinemaCenter, outdoorTheater) {
 
   function drawLedCanvas(t) {
     const id = celebrationTimer > 0 ? 'celebration' : LED_THEMES[themeIndex].id;
+    if (id === 'off') return;
+
     if (id === 'celebration') {
       const grad = ctx.createLinearGradient(0, 0, 512, 256);
       const h0 = (t * 90) % 360;
@@ -200,7 +214,6 @@ export function createLedRoofSystem(scene, cinemaCenter, outdoorTheater) {
       g.addColorStop(1, '#0d47a1');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, 512, 256);
-      // 부드러운 파동 빛무리 (사진 7!)
       for (let i = 0; i < 12; i++) {
         const px = ((i * 80 + t * 28) % 620) - 55;
         const py = 128 + Math.sin(t * 0.8 + i) * 75;
@@ -229,7 +242,6 @@ export function createLedRoofSystem(scene, cinemaCenter, outdoorTheater) {
     } else if (id === 'nightsky') {
       ctx.fillStyle = '#061126';
       ctx.fillRect(0, 0, 512, 256);
-      // 수영강 물결 파동 + 흐르는 별빛 유성
       ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
       ctx.lineWidth = 3;
       for (let row = 0; row < 5; row++) {
@@ -247,7 +259,6 @@ export function createLedRoofSystem(scene, cinemaCenter, outdoorTheater) {
         ctx.fillStyle = i % 5 === 0 ? '#bae6fd' : '#ffffff';
         ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill();
       }
-      // 유성
       const mx = (t * 140) % 680 - 80;
       const my = 40 + ((Math.floor(t / 4.8) * 31) % 80);
       const sg = ctx.createLinearGradient(mx - 65, my - 18, mx, my);
@@ -257,7 +268,6 @@ export function createLedRoofSystem(scene, cinemaCenter, outdoorTheater) {
       ctx.lineWidth = 2.6;
       ctx.beginPath(); ctx.moveTo(mx - 65, my - 18); ctx.lineTo(mx, my); ctx.stroke();
     } else {
-      // 시네마 카운트다운 + 필름 스트립
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(0, 0, 512, 256);
       const scroll = (t * 75) % 64;
@@ -306,19 +316,22 @@ export function createLedRoofSystem(scene, cinemaCenter, outdoorTheater) {
     }
 
     if (!screeningPlaying) {
-      sCtx.fillStyle = '#e2e8f0';
+      // 레퍼런스 야외극장 사진과 동일한 깨끗한 무광 화이트/라이트 그레이 스크린!
+      const g = sCtx.createLinearGradient(0, 0, 0, 278);
+      g.addColorStop(0, '#f4f5f6');
+      g.addColorStop(1, '#e6e8ea');
+      sCtx.fillStyle = g;
       sCtx.fillRect(0, 0, 512, 278);
-      sCtx.fillStyle = '#334155';
-      sCtx.textAlign = 'center';
-      sCtx.font = '700 20px "Noto Sans KR", sans-serif';
-      sCtx.fillText('상영 일시정지 • 영사 부스 앞에서 [E]로 재생', 256, 144);
+      // 미세한 장력 프레임 라인
+      sCtx.strokeStyle = 'rgba(180,185,190,0.45)';
+      sCtx.lineWidth = 4;
+      sCtx.strokeRect(4, 4, 504, 270);
       scrTex.needsUpdate = true;
       return;
     }
 
     const r = reelIndex % 3;
     if (r === 0) {
-      // 추상 시네마 웨이브 아트워크
       const g = sCtx.createLinearGradient(0, 0, 512, 278);
       g.addColorStop(0, '#0a192f');
       g.addColorStop(0.5, '#1d4e89');
@@ -342,7 +355,6 @@ export function createLedRoofSystem(scene, cinemaCenter, outdoorTheater) {
       sCtx.font = '600 18px "Noto Sans KR", sans-serif';
       sCtx.fillText('OPEN-AIR SCREENING • 24m × 13m', 256, 162);
     } else if (r === 1) {
-      // 페스티벌 SMPTE 오프닝 컬러바
       const cols = ['#cbd5e1', '#facc15', '#22d3ee', '#22c55e', '#d946ef', '#ef4444', '#2563eb'];
       const bw = 512 / cols.length;
       cols.forEach((c, i) => {
@@ -356,7 +368,6 @@ export function createLedRoofSystem(scene, cinemaCenter, outdoorTheater) {
       sCtx.font = '800 22px "Arial", sans-serif';
       sCtx.fillText('BIFF FESTIVAL TEST REEL  •  ' + (t.toFixed(1)) + 's', 256, 250);
     } else {
-      // 별빛 바다와 영사 필름 그레인
       sCtx.fillStyle = '#071321';
       sCtx.fillRect(0, 0, 512, 278);
       const rg = sCtx.createRadialGradient(256, 120, 8, 256, 120, 145);
@@ -378,9 +389,12 @@ export function createLedRoofSystem(scene, cinemaCenter, outdoorTheater) {
   function applyTheme(idx) {
     themeIndex = ((idx % LED_THEMES.length) + LED_THEMES.length) % LED_THEMES.length;
     const theme = LED_THEMES[themeIndex];
+    const isOff = theme.id === 'off' && celebrationTimer <= 0;
+    cinemaCenter.bigRoofLedMesh.material = isOff ? archSoffitMat : bigShaderMat;
+    cinemaCenter.smallRoofLedMesh.material = isOff ? archSmallSoffitMat : smallShaderMat;
     bounceTargetColor.set(theme.bounce);
     smallUniforms.uColor.value.set(theme.smallTint);
-    drawLedCanvas(0);
+    if (!isOff) drawLedCanvas(0);
     return theme;
   }
 
@@ -392,6 +406,8 @@ export function createLedRoofSystem(scene, cinemaCenter, outdoorTheater) {
 
   function triggerCelebration() {
     celebrationTimer = 14.0;
+    cinemaCenter.bigRoofLedMesh.material = bigShaderMat;
+    cinemaCenter.smallRoofLedMesh.material = smallShaderMat;
   }
 
   function toggleScreening() {
@@ -401,7 +417,7 @@ export function createLedRoofSystem(scene, cinemaCenter, outdoorTheater) {
       return '상영 시작 (릴 #' + (reelIndex + 1) + ')';
     }
     screeningPlaying = false;
-    return '야외극장 상영 일시정지';
+    return '야외극장 대기 화면 (매트 화이트)';
   }
 
   applyTheme(0);
@@ -412,8 +428,8 @@ export function createLedRoofSystem(scene, cinemaCenter, outdoorTheater) {
     smallUniforms.uTime.value = elapsed;
     if (celebrationTimer > 0) celebrationTimer = Math.max(0, celebrationTimer - dt);
 
-    // 30fps 이하로 동적 CanvasTexture 업데이트 제한 (CPU/GPU 절약)
-    if (elapsed - lastLedDraw >= 0.04) {
+    const isOff = LED_THEMES[themeIndex].id === 'off' && celebrationTimer <= 0;
+    if (!isOff && elapsed - lastLedDraw >= 0.04) {
       lastLedDraw = elapsed;
       drawLedCanvas(elapsed);
     }
@@ -422,8 +438,7 @@ export function createLedRoofSystem(scene, cinemaCenter, outdoorTheater) {
       drawScreenCanvas(elapsed);
     }
 
-    // 바운스 라이트 부드러운 색조 보간
-    const bPower = dayMode === 'night' ? 46 : dayMode === 'dusk' ? 34 : 14;
+    const bPower = isOff ? 0 : (dayMode === 'night' ? 46 : dayMode === 'dusk' ? 34 : 14);
     if (celebrationTimer > 0) {
       _tmpCol1.setHSL((elapsed * 0.4) % 1, 0.9, 0.6);
       bounceLight1.color.lerp(_tmpCol1, Math.min(1, dt * 3.5));

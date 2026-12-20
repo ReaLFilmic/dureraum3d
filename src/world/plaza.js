@@ -313,7 +313,7 @@ export function createPlaza(scene) {
 
   let cubeBaseIntensity = 0.35;
   function setTimeOfDay(mode) {
-    cubeBaseIntensity = mode === 'night' ? 1.55 : mode === 'dusk' ? 1.05 : 0.35;
+    cubeBaseIntensity = mode === 'night' ? 1.55 : mode === 'dusk' ? 0.95 : 0.12;
     for (const m of cubeMats) m.emissiveIntensity = cubeBaseIntensity;
     lampHeadMat.color.set(mode === 'day' ? '#e6e8ec' : '#ffefc2');
   }
