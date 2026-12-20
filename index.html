@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>부산 영화의전당 3D 오픈월드 | Busan Cinema Center</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="scene-canvas"></canvas>
+
+  <!-- BIFF Ticket / Film Style Loading Screen -->
+  <div id="loader">
+    <div class="ticket-card">
+      <div class="ticket-perforation"></div>
+      <div class="ticket-eyebrow">BUSAN INTERNATIONAL FILM FESTIVAL • 3D ARCHIVE</div>
+      <h1 class="ticket-title">영화의전당 <span>BUSAN CINEMA CENTER</span></h1>
+      <p class="ticket-sub" id="loader-status">영화의전당 오픈월드 초기화 중...</p>
+      <div class="loader-bar-wrap">
+        <div class="loader-bar" id="loader-bar"></div>
+      </div>
+      <div class="loader-meta">
+        <span id="loader-pct">0%</span>
+        <span>THREE.JS ES MODULES • 1:1 SCALE</span>
+      </div>
+      <div class="ticket-footer">
+        <span>DURERAUM SQUARE</span>
+        <span>•</span>
+        <span>DOUBLE CONE</span>
+        <span>•</span>
+        <span>BIG ROOF 162.5m</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Letterbox Overlay for Photo Mode -->
+  <div id="letterbox-top" class="letterbox hidden"></div>
+  <div id="letterbox-bottom" class="letterbox hidden"></div>
+
+  <!-- Main Crosshair -->
+  <div id="crosshair" class="hidden"></div>
+
+  <!-- HUD Container (Toggleable with H) -->
+  <div id="hud">
+    <!-- Top-Left: Zone Badge + Stamp Counter -->
+    <div class="hud-top-left">
+      <div class="zone-badge">
+        <span class="zone-dot"></span>
+        <div>
+          <div class="zone-label">CURRENT ZONE</div>
+          <div class="zone-name" id="zone-name">두레라움 광장</div>
+        </div>
+      </div>
+      <div class="stamp-pill" id="stamp-pill" title="스탬프 투어 현황 (6개 명소)">
+        <span class="reel-icon">◉</span>
+        <span id="stamp-count">0 / 6</span>
+      </div>
+    </div>
+
+    <!-- Top-Right: Compact Controls -->
+    <div class="hud-top-right">
+      <div class="ctrl-group" role="group" aria-label="시간대">
+        <button class="ctrl-btn active" data-time="day" title="낮 (1)">1 낮</button>
+        <button class="ctrl-btn" data-time="dusk" title="매직아워 (2)">2 노을</button>
+        <button class="ctrl-btn" data-time="night" title="야간 (3)">3 야간</button>
+      </div>
+      <button class="ctrl-btn" id="btn-led" title="LED 천장 테마 변경 (L)">L LED: 해바라기</button>
+      <button class="ctrl-btn" id="btn-photo" title="포토 모드 (P)">P 포토</button>
+      <button class="ctrl-btn" id="btn-audio" title="사운드 음소거 (M)">M 🔊</button>
+      <button class="ctrl-btn" id="btn-teleport" title="빠른 이동 (Tab)">Tab 이동</button>
+      <button class="ctrl-btn" id="btn-quality" title="그래픽 품질">화질: High</button>
+    </div>
+
+    <!-- Photo Mode Toolbar -->
+    <div id="photo-bar" class="hidden">
+      <span class="pm-badge">PHOTO MODE</span>
+      <span id="pm-fov">35mm</span>
+      <button class="ctrl-btn" id="pm-ratio-none">Full</button>
+      <button class="ctrl-btn active" id="pm-ratio-235">2.35:1</button>
+      <button class="ctrl-btn" id="pm-ratio-185">1.85:1</button>
+      <button class="ctrl-btn pm-accent" id="pm-capture">📷 캡처 저장</button>
+      <button class="ctrl-btn" id="pm-exit">종료 (P)</button>
+    </div>
+
+    <!-- Bottom-Left: Quick Controls Hint (Desktop) -->
+    <div class="hud-bottom-left" id="controls-hint">
+      <span><b>클릭</b> 시점 잠금</span>
+      <span><b>WASD</b> 이동</span>
+      <span><b>Shift</b> 달리기</span>
+      <span><b>Space</b> 점프</span>
+      <span><b>E</b> 상호작용</span>
+      <span><b>H</b> UI 숨김</span>
+    </div>
+
+    <!-- Bottom-Center: Interaction Prompt -->
+    <div id="interact-prompt" class="hidden">
+      <span class="key-cap">E</span>
+      <span id="interact-text">스탬프 획득</span>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="hidden"></div>
+
+    <!-- Bottom-Right: 2D Minimap -->
+    <div class="minimap-wrap" id="minimap-wrap" title="클릭하여 빠른 이동 열기 (Tab)">
+      <canvas id="minimap" width="188" height="188"></canvas>
+      <div class="minimap-label">MAP • N ↑</div>
+    </div>
+  </div>
+
+  <!-- Start / Resume Lock Prompt -->
+  <div id="lock-overlay" class="hidden">
+    <div class="lock-card">
+      <div class="lock-eyebrow">BUSAN CINEMA CENTER • OPEN WORLD</div>
+      <h2 id="lock-title">클릭하여 탐험 시작</h2>
+      <p>WASD 이동 • 마우스 시점 • Shift 달리기 • Space 점프 • 1/2/3 시간대 • L LED 천장 • P 포토모드</p>
+      <button id="btn-start-play" class="start-btn">입장하기</button>
+    </div>
+  </div>
+
+  <!-- Teleport Menu Modal -->
+  <div id="teleport-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>빠른 이동 (FAST TRAVEL)</h3>
+        <button class="modal-close" id="tp-close">✕</button>
+      </div>
+      <div class="tp-grid" id="tp-grid"></div>
+    </div>
+  </div>
+
+  <!-- Stamp Tour Info Modal -->
+  <div id="stamp-modal" class="modal hidden">
+    <div class="modal-card stamp-card">
+      <div class="modal-header">
+        <h3 id="stamp-modal-title">명소 해설</h3>
+        <button class="modal-close" id="stamp-close">✕</button>
+      </div>
+      <div class="stamp-badge-line" id="stamp-modal-sub">STAMP #1</div>
+      <p id="stamp-modal-desc"></p>
+      <div class="stamp-meta" id="stamp-modal-meta"></div>
+      <button class="start-btn" id="stamp-ok">확인 (계속 탐험)</button>
+    </div>
+  </div>
+
+  <!-- Mobile Virtual Touch Controls -->
+  <div id="mobile-controls" class="hidden">
+    <div id="joystick-zone">
+      <div id="joystick-base">
+        <div id="joystick-knob"></div>
+      </div>
+    </div>
+    <button id="mobile-jump-btn" type="button">JUMP</button>
+    <button id="mobile-action-btn" type="button" class="hidden">E</button>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
