@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { Timer } from 'three/addons/misc/Timer.js';
 import { buildAllTextures } from './textures/procedural.js';
 import { createSkySystem } from './utils/sky.js';
 import { rebuildSpatialGrid, getIndoorFactor } from './player/collision.js';
@@ -231,7 +230,7 @@ async function bootstrap() {
   // =========================================================================
   // 메인 루프 (THREE.Clock 대신 Timer 사용)
   // =========================================================================
-  const timer = new Timer();
+  const timer = new THREE.Timer();
   timer.connect(document);
 
   const playerHead = new THREE.Vector3();
